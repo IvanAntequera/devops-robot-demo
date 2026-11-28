@@ -162,3 +162,31 @@ Protecting `main` prevents unverified code from entering the primary branch by r
 
 ### 5. Are four unit tests enough to deploy software to a physical robot?
 No. These four tests only check the logic of a single function against four ideal inputs. They do not verify hardware health (sensor noise or failure), real-world environment conditions, physical dynamics (inertia, braking distance), or security risks. Deploying to a real robot requires integration testing, simulation, security checks, rollback mechanisms, and explicit human approval.
+
+---
+
+## Optional Extension: DevSecOps and Pre-Deployment Controls
+
+### 1. Dependency Auditing (`pip-audit`)
+
+`pip-audit` was integrated into both `.github/workflows/ci.yml` (inside the `test` job) and `.github/workflows/release.yml` using `pip-audit -r requirements.txt`. Placing it inside the `test` job ensures that vulnerable dependencies automatically fail the required status check and block merges into `main`, while running it again at release time catches newly disclosed CVEs before packaging an artifact.
+
+![pip-audit result](assets/optional_pip-audit.png)
+
+### 2. CodeQL Evaluation
+
+CodeQL provides semantic static analysis (SAST) to detect security flaws in source code. For the current 6-line pure function in `robot.py` isn't really necessary and would only add overhead to the CI process. However, enabling GitHub's default CodeQL setup is recommended as soon as the module is extended.
+
+### 3. Vulnerability Blocking Policy
+
+- **Block by default:** High and Critical vulnerabilities in runtime dependencies must block both PR merges and release packaging.
+- **Controlled exceptions:** Low/Medium vulnerabilities confined to development-only tools (such as `pytest`) or vulnerabilities without an upstream patch should undergo risk triage rather than indefinitely freezing critical fixes, using temporary, documented ignores (`--ignore-vuln`) with a review deadline.
+
+### 4. Controls Required Before Physical Deployment
+
+Passing unit tests and generating a versioned archive is not sufficient to deploy code onto a physical mobile robot. Before authorizing a real-world deployment, the following controls are required:
+
+- **Simulation:** Test the code in a robot simulator first to check how it handles real speed, inertia, braking distance and sensor readings.
+- **Integration tests:** Test the module together with the real sensor drivers and motors to verify communication and error handling (such as a disconnected sensor or invalid readings).
+- **Human approval:** Require a person to review and manually approve the release before updating the robot, instead of deploying automatically.
+- **Rollback plan:** Keep the previous working version available (and verify that the downloaded package is not corrupted) so the robot can quickly revert to it if something fails after an update.
